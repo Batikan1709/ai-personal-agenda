@@ -1,0 +1,47 @@
+import { substituteIngredient, type PlanIngredient } from "@/lib/diet";
+import { setRequestAiKey } from "@/lib/gemini";
+import { aiAuth } from "@/lib/server";
+
+export const maxDuration = 60;
+
+/** Plandaki bir malzeme evde yoksa: kilerdekilerle değiştirip öğünün kalori ve makrolarını korur. */
+export async function POST(req: Request) {
+  const gate = await aiAuth(req);
+  if (gate.error) return gate.error;
+  const { auth } = gate;
+  setRequestAiKey(gate.key);
+  const { planId, index } = (await req.json()) as { planId?: string; index?: number };
+
+  const { data: row } = await auth.db.from("meal_plans").select("*").eq("id", planId ?? "").maybeSingle();
+  if (!row) return Response.json({ error: "Öğün bulunamadı" }, { status: 404 });
+  const ingredients = row.ingredients as PlanIngredient[];
+  const missing = ingredients[index ?? -1];
+  if (!missing) return Response.json({ error: "Malzeme bulunamadı" }, { status: 400 });
+
+  // Eksik malzeme kilerde "var" görünüyorsa "bitti" yap.
+  await auth.db.from("pantry_items").update({ status: "bitti", updated_at: new Date().toISOString() }).ilike("name", missing.name);
+  const { data: pantry } = await auth.db.from("pantry_items").select("name,quantity,unit,status").neq("status", "bitti");
+
+  const macros = row.macros as { kcal: number; protein_g: number; carb_g: number; fat_g: number; recipe?: string };
+  let r;
+  try {
+    r = await substituteIngredient({
+      meal: {
+        title: row.title, recipe: macros.recipe ?? "", ingredients,
+        totals: { kcal: macros.kcal, protein_g: macros.protein_g, carb_g: macros.carb_g, fat_g: macros.fat_g },
+      },
+      missing: missing.name,
+      pantry: pantry ?? [],
+    });
+  } catch (e) {
+    console.error(e);
+    return Response.json({ error: "Yapay zeka şu an cevap veremedi, tekrar dene" }, { status: 502 });
+  }
+
+  const { error } = await auth.db
+    .from("meal_plans")
+    .update({ title: r.title, ingredients: r.ingredients, macros: { ...r.totals, recipe: r.recipe }, status: "degisti" })
+    .eq("id", row.id);
+  if (error) return Response.json({ error: "Öğün güncellenemedi" }, { status: 500 });
+  return Response.json({ note: r.note });
+}

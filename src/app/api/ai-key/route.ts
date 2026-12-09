@@ -1,0 +1,34 @@
+import { testAiKey } from "@/lib/gemini";
+import { isOwner, userFromRequest } from "@/lib/server";
+
+/** Durum: sahip mi, kendi anahtarı kayıtlı mı (anahtarın kendisi asla geri gönderilmez). */
+export async function GET(req: Request) {
+  const auth = await userFromRequest(req);
+  if (!auth) return Response.json({ error: "Giriş gerekli" }, { status: 401 });
+  const { data } = await auth.db.from("user_ai_keys").select("updated_at").maybeSingle();
+  return Response.json({ owner: isOwner(auth.user), saved: Boolean(data), updated_at: data?.updated_at ?? null });
+}
+
+/** Anahtarı kaydeder (önce çalıştığını test eder) veya { key: null } ile siler. */
+export async function POST(req: Request) {
+  const auth = await userFromRequest(req);
+  if (!auth) return Response.json({ error: "Giriş gerekli" }, { status: 401 });
+  const { key } = (await req.json()) as { key?: string | null };
+  if (key === null) {
+    await auth.db.from("user_ai_keys").delete().eq("user_id", auth.user.id);
+    return Response.json({ saved: false });
+  }
+  const k = key?.trim() ?? "";
+  if (k.length < 20 || k.length > 200 || /\s/.test(k)) return Response.json({ error: "Anahtar geçersiz görünüyor" }, { status: 400 });
+  try {
+    await testAiKey(k);
+  } catch (e) {
+    console.error("anahtar testi başarısız", (e as Error).message?.slice(0, 120));
+    return Response.json({ error: "Bu anahtar çalışmadı. AI Studio'dan kopyaladığın anahtarı kontrol et." }, { status: 400 });
+  }
+  const { error } = await auth.db
+    .from("user_ai_keys")
+    .upsert({ user_id: auth.user.id, api_key: k, updated_at: new Date().toISOString() });
+  if (error) return Response.json({ error: "Kaydedilemedi" }, { status: 500 });
+  return Response.json({ saved: true });
+}
