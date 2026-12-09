@@ -83,7 +83,7 @@ Gerekenler: Node.js 20+, ücretsiz bir [Supabase](https://supabase.com) projesi,
    ```
 2. **Veritabanını kur.** Supabase > SQL Editor'da şu dosyaları sırayla çalıştır:
    `supabase/schema.sql` → `supabase/phase3.sql` → `supabase/phase5_members.sql` → `supabase/phase6_hardening.sql` → `supabase/phase7_ai_keys.sql`
-   (Son dosya, ilk kayıt olan kullanıcıyı uygulamanın sahibi yapar. Bu yüzden önce uygulamaya kayıt ol, sonra çalıştır.)
+   (`phase5_members.sql` ilk kayıt olan kullanıcıyı uygulamanın sahibi yapar. Bu yüzden ilk iki dosyadan sonra uygulamaya kayıt ol, kalanları sonra çalıştır.)
 3. **Ayarları gir.** `.env.example` dosyasını `.env.local` adıyla kopyala ve kendi değerlerini yaz.
 4. **Çalıştır**
    ```bash
