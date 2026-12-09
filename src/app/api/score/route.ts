@@ -1,4 +1,4 @@
-import { scoreFeedback, setRequestAiKey } from "@/lib/gemini";
+import { runWithAiKey, scoreFeedback } from "@/lib/gemini";
 import { computeScore, dynamicTargets } from "@/lib/score";
 import { requireAiKey, todayIstanbul, userFromRequest } from "@/lib/server";
 import type { Profile } from "@/lib/targets";
@@ -11,8 +11,6 @@ export async function POST(req: Request) {
   if (!auth) return Response.json({ error: "Giriş gerekli" }, { status: 401 });
   const date = todayIstanbul();
   const aiKey = await requireAiKey(auth).catch(() => null);
-  if (aiKey) setRequestAiKey(aiKey);
-  const hasAi = Boolean(aiKey);
 
   const [{ data: profile }, { data: foods }, { data: workouts }] = await Promise.all([
     auth.db.from("profile").select("*").maybeSingle(),
@@ -38,11 +36,11 @@ export async function POST(req: Request) {
 
   const hour = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date());
   let fb = { headline: "Skor hesaplandı", feedback: [] as string[] };
-  if (hasAi) try {
-    fb = await scoreFeedback({
+  if (aiKey) try {
+    fb = await runWithAiKey(aiKey, () => scoreFeedback({
       saat: hour, hedef_turu: profile.goal, skor: score, puan_dagilimi: breakdown,
       alinan: eaten, guncel_hedef: target, antrenman: { yakilan_kcal: burned, dakika: minutes, yogunluk_1_10: intensity },
-    });
+    }));
   } catch (e) {
     console.error(e);
   }

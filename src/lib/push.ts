@@ -5,6 +5,19 @@ export const VAPID_SUBJECT = process.env.APP_URL ?? "https://example.com";
 
 export { generateVAPIDKeys };
 
+/** Sadece bilinen Web Push servislerine (https) bildirim gönderilir; başka adresler reddedilir (SSRF koruması). */
+const PUSH_HOSTS = ["push.apple.com", "fcm.googleapis.com", "push.services.mozilla.com", "notify.windows.com"];
+export function isAllowedPushEndpoint(endpoint: string) {
+  try {
+    const u = new URL(endpoint);
+    if (u.protocol !== "https:" || u.port || u.username || u.password) return false;
+    const host = u.hostname.toLowerCase();
+    return PUSH_HOSTS.some((h) => host === h || host.endsWith("." + h));
+  } catch {
+    return false;
+  }
+}
+
 type Sub = { endpoint: string; keys: { p256dh: string; auth: string } };
 type Vapid = { public_key: string; private_key: string };
 
@@ -19,6 +32,10 @@ export async function pushAll(
   for (const msg of messages) {
     for (const sub of subs) {
       if (expired.has(sub.endpoint)) continue;
+      if (!isAllowedPushEndpoint(sub.endpoint)) {
+        expired.add(sub.endpoint); // izinli olmayan adres: gönderme ve kaydı temizle
+        continue;
+      }
       try {
         await sendNotification(sub, JSON.stringify(msg), {
           TTL: 60 * 60 * 24,

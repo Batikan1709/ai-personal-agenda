@@ -19,8 +19,9 @@ export async function userFromRequest(
   const { data, error } = await db.auth.getUser(token);
   if (error || !data.user) return null;
   // Sahip (ALLOWED_EMAIL) her zaman girer; diğerleri sahibin Profil'den eklediği listede olmalı.
+  // ALLOWED_EMAIL eksik olsa bile kapalı kal: sahip dışında herkes için üyelik kontrolü zorunlu.
   const owner = process.env.ALLOWED_EMAIL?.toLowerCase();
-  if (owner && data.user.email?.toLowerCase() !== owner) {
+  if (!owner || data.user.email?.toLowerCase() !== owner) {
     const { data: member } = await db.rpc("is_member");
     if (member !== true) return null;
   }
@@ -40,8 +41,7 @@ export function isOwner(user: User) {
 /**
  * Bu istekte kullanılacak Gemini anahtarını seçer: sahip sunucudaki anahtarı, diğerleri Profil'de girdikleri
  * kendi anahtarlarını kullanır. Anahtar yoksa NoAiKeyError fırlatır.
- * Dönen anahtar, rota fonksiyonunun kendisinde setRequestAiKey(key) ile etkinleştirilmeli
- * (AsyncLocalStorage bağlamı ancak çağıran fonksiyonda kalıcı olur).
+ * Dönen anahtar rotada runWithAiKey(key, async () => ...) ile kullanılır.
  */
 export async function requireAiKey(auth: { db: SupabaseClient; user: User }): Promise<string> {
   let key: string | undefined;

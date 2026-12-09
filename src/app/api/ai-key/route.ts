@@ -13,7 +13,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await userFromRequest(req);
   if (!auth) return Response.json({ error: "Giriş gerekli" }, { status: 401 });
-  const { key } = (await req.json()) as { key?: string | null };
+  const raw = (await req.json().catch(() => null)) as { key?: unknown } | null;
+  if (!raw || (raw.key !== null && typeof raw.key !== "string")) return Response.json({ error: "Geçersiz istek" }, { status: 400 });
+  const key = raw.key as string | null;
   if (key === null) {
     await auth.db.from("user_ai_keys").delete().eq("user_id", auth.user.id);
     return Response.json({ saved: false });

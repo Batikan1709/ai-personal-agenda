@@ -5,7 +5,9 @@ import { todayIstanbul, userFromRequest } from "@/lib/server";
 export async function POST(req: Request) {
   const auth = await userFromRequest(req);
   if (!auth) return Response.json({ error: "Giriş gerekli" }, { status: 401 });
-  const { planId } = (await req.json()) as { planId?: string };
+  const raw = (await req.json().catch(() => null)) as { planId?: unknown } | null;
+  if (!raw || typeof raw.planId !== "string") return Response.json({ error: "Geçersiz istek" }, { status: 400 });
+  const planId = raw.planId;
   const { data: row } = await auth.db.from("meal_plans").select("*").eq("id", planId ?? "").maybeSingle();
   if (!row) return Response.json({ error: "Öğün bulunamadı" }, { status: 404 });
   if (row.status === "yendi") return Response.json({ ok: true });

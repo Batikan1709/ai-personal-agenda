@@ -9,7 +9,8 @@ export const MODELS = {
 
 /**
  * İsteğe özel Gemini anahtarı: her kullanıcı kendi anahtarıyla çalışır (sahip sunucudaki anahtarı kullanır).
- * Anahtar, istek başında setRequestAiKey() ile bu isteğin bağlamına yazılır.
+ * Anahtar her istekte runWithAiKey(key, async () => ...) ile sadece o işin bağlamına verilir;
+ * eşzamanlı isteklerde birbirine karışmaz.
  */
 const aiKey = new AsyncLocalStorage<string>();
 const clients = new Map<string, GoogleGenAI>();
@@ -17,9 +18,6 @@ export class NoAiKeyError extends Error {
   constructor() {
     super("Yapay zeka için Profil > Gemini anahtarım bölümüne kendi ücretsiz anahtarını gir");
   }
-}
-export function setRequestAiKey(key: string) {
-  aiKey.enterWith(key);
 }
 export function runWithAiKey<T>(key: string, fn: () => Promise<T>) {
   return aiKey.run(key, fn);

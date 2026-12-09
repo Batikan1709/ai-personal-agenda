@@ -14,8 +14,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     supabase().auth.getSession().then(async ({ data }) => {
       if (!data.session) return router.replace("/giris");
       const { data: member, error } = await supabase().rpc("is_member");
-      // Liste henüz kurulmamışsa (eski veritabanı) kimseyi dışarıda bırakma.
-      setState(error || member === true ? "hazir" : "izinsiz");
+      // Kapalı kal: üyelik doğrulanamazsa (hata dahil) erişim yok.
+      setState(!error && member === true ? "hazir" : "izinsiz");
     });
     const { data: sub } = supabase().auth.onAuthStateChange((_e, session) => {
       if (!session) router.replace("/giris");
