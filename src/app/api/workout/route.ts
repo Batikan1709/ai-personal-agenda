@@ -1,6 +1,6 @@
 import { aiErrorMessage, analyzeWorkout } from "@/lib/gemini";
 import { runWithAiKey } from "@/lib/gemini";
-import { todayIstanbul, aiAuth } from "@/lib/server";
+import { aiAuth, recordDate } from "@/lib/server";
 
 export const maxDuration = 60;
 
@@ -11,9 +11,11 @@ export async function POST(req: Request) {
   const { auth } = gate;
   return runWithAiKey(gate.key, async () => {
 
-    const raw = (await req.json().catch(() => null)) as { text?: unknown } | null;
+    const raw = (await req.json().catch(() => null)) as { text?: unknown; date?: unknown } | null;
     if (!raw || (raw.text != null && typeof raw.text !== "string")) return Response.json({ error: "Geçersiz istek" }, { status: 400 });
     const text = raw.text as string | undefined;
+    const logDate = recordDate(raw.date);
+    if (!logDate) return Response.json({ error: "Geçersiz tarih" }, { status: 400 });
     if (text && text.length > 2000) return Response.json({ error: "Metin çok uzun (en fazla 2000 karakter)" }, { status: 400 });
     if (!text?.trim()) return Response.json({ error: "Ne yaptığını yaz" }, { status: 400 });
 
@@ -34,7 +36,7 @@ export async function POST(req: Request) {
       .from("workouts")
       .insert({
         user_id: auth.user.id,
-        log_date: todayIstanbul(),
+        log_date: logDate,
         raw_text: text.trim(),
         segments: a.segments,
         kcal_burned: a.total_kcal_burned,

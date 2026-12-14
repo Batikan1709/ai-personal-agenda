@@ -1,6 +1,6 @@
 import { runWithAiKey, scoreFeedback } from "@/lib/gemini";
 import { computeScore, dynamicTargets } from "@/lib/score";
-import { requireAiKey, todayIstanbul, userFromRequest } from "@/lib/server";
+import { recordDate, requireAiKey, todayIstanbul, userFromRequest } from "@/lib/server";
 import type { Profile } from "@/lib/targets";
 
 export const maxDuration = 60;
@@ -9,7 +9,10 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   const auth = await userFromRequest(req);
   if (!auth) return Response.json({ error: "Giriş gerekli" }, { status: 401 });
-  const date = todayIstanbul();
+  const body = (await req.json().catch(() => null)) as { date?: unknown } | null;
+  const date = recordDate(body?.date);
+  if (!date) return Response.json({ error: "Geçersiz tarih" }, { status: 400 });
+  const isToday = date === todayIstanbul();
   const aiKey = await requireAiKey(auth).catch(() => null);
 
   const [{ data: profile }, { data: foods }, { data: workouts }] = await Promise.all([
@@ -34,7 +37,7 @@ export async function POST(req: Request) {
   const target = dynamicTargets(profile as Profile, burned);
   const { score, breakdown } = computeScore(eaten, target, workouts?.length ? { minutes, intensity_score: intensity } : null);
 
-  const hour = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date());
+  const hour = !isToday ? "gün bitti (geçmiş gün)" : new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit" }).format(new Date());
   let fb = { headline: "Skor hesaplandı", feedback: [] as string[] };
   if (aiKey) try {
     fb = await runWithAiKey(aiKey, () => scoreFeedback({

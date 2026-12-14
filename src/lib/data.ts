@@ -3,6 +3,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { supabase } from "./supabase";
 import type { Profile } from "./targets";
+import { todayIstanbul } from "./dates";
+export { todayIstanbul } from "./dates";
 
 export type FoodLog = {
   id: string;
@@ -80,9 +82,6 @@ export const MEAL_LABEL: Record<FoodLog["meal_type"], string> = {
   ara: "Ara öğün",
 };
 
-export function todayIstanbul(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
-}
 
 /**
  * Paylaşılan veri deposu: Profil ve bugünün kayıtları tek yerde tutulur.
@@ -97,10 +96,12 @@ type Store = {
   events: AgendaEvent[]; eventsLoaded: boolean;
   pantry: PantryItem[]; pantryLoaded: boolean;
   plans: MealPlan[]; plansLoaded: boolean;
+  /** Seçili gün (Bugün/Beslenme/Antrenman ekranları); null = bugün. */
+  selectedDate: string | null;
 };
 const EMPTY_STORE: Store = {
   profile: null, profileLoaded: false, logs: [], logsLoaded: false, workouts: [], workoutsLoaded: false, summary: null,
-  events: [], eventsLoaded: false, pantry: [], pantryLoaded: false, plans: [], plansLoaded: false,
+  events: [], eventsLoaded: false, pantry: [], pantryLoaded: false, plans: [], plansLoaded: false, selectedDate: null,
 };
 let store: Store = EMPTY_STORE;
 const listeners = new Set<() => void>();
@@ -118,25 +119,74 @@ export async function refreshProfile() {
   const { data } = await supabase().from("profile").select("*").maybeSingle();
   setStore({ profile: (data as Profile | null) ?? null, profileLoaded: true });
 }
+/** Ekranlarda gösterilen gün: seçili gün, yoksa bugün. */
+export function currentDate(): string {
+  return store.selectedDate ?? todayIstanbul();
+}
+/** Gün seçer (bugün seçilirse null'a döner) ve o günün kayıtlarını yükler. */
+export function selectDate(date: string | null) {
+  const d = date && date !== todayIstanbul() ? date : null;
+  if (d === store.selectedDate) return;
+  setStore({ selectedDate: d, logs: [], logsLoaded: false, workouts: [], workoutsLoaded: false, summary: null });
+  refreshLogs();
+  refreshWorkouts();
+  refreshSummary();
+}
+export function useSelectedDate() {
+  const s = useStore();
+  const today = todayIstanbul();
+  const date = s.selectedDate ?? today;
+  return { date, today, isToday: date === today };
+}
+
 export async function refreshLogs() {
+  const date = currentDate();
   const { data } = await supabase()
     .from("food_logs")
     .select("*")
-    .eq("log_date", todayIstanbul())
+    .eq("log_date", date)
     .order("eaten_at", { ascending: true });
+  if (date !== currentDate()) return; // bu arada başka gün seçildi
   setStore({ logs: (data as FoodLog[]) ?? [], logsLoaded: true });
 }
 export async function refreshWorkouts() {
+  const date = currentDate();
   const { data } = await supabase()
     .from("workouts")
     .select("*")
-    .eq("log_date", todayIstanbul())
+    .eq("log_date", date)
     .order("created_at", { ascending: true });
+  if (date !== currentDate()) return;
   setStore({ workouts: (data as Workout[]) ?? [], workoutsLoaded: true });
 }
 export async function refreshSummary() {
-  const { data } = await supabase().from("daily_summary").select("*").eq("log_date", todayIstanbul()).maybeSingle();
+  const date = currentDate();
+  const { data } = await supabase().from("daily_summary").select("*").eq("log_date", date).maybeSingle();
+  if (date !== currentDate()) return;
   setStore({ summary: (data as DailySummary | null) ?? null });
+}
+
+export type DayTotals = { date: string; kcal: number; protein_g: number; carb_g: number; fat_g: number; burned: number; entries: number };
+/** Bir tarih aralığındaki günlük toplamlar (Gemini kullanmadan, sadece kayıtlardan). Kullanıcı RLS sayesinde sadece kendi kayıtlarını görür. */
+export async function fetchRangeTotals(from: string, to: string): Promise<Map<string, DayTotals>> {
+  const [foods, workouts] = await Promise.all([
+    supabase().from("food_logs").select("log_date,kcal,protein_g,carb_g,fat_g").gte("log_date", from).lte("log_date", to),
+    supabase().from("workouts").select("log_date,kcal_burned").gte("log_date", from).lte("log_date", to),
+  ]);
+  if (foods.error || workouts.error) throw new Error("Kayıtlar yüklenemedi, tekrar dene.");
+  const days = new Map<string, DayTotals>();
+  const day = (d: string) => {
+    let x = days.get(d);
+    if (!x) days.set(d, (x = { date: d, kcal: 0, protein_g: 0, carb_g: 0, fat_g: 0, burned: 0, entries: 0 }));
+    return x;
+  };
+  for (const f of foods.data ?? []) {
+    const x = day(f.log_date);
+    x.kcal += Number(f.kcal); x.protein_g += Number(f.protein_g); x.carb_g += Number(f.carb_g); x.fat_g += Number(f.fat_g);
+    x.entries++;
+  }
+  for (const w of workouts.data ?? []) day(w.log_date).burned += Number(w.kcal_burned);
+  return days;
 }
 /** Dünden itibaren, tamamlanmamış ajanda olayları (en yakın önce). */
 export async function refreshEvents() {

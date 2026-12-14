@@ -1,10 +1,11 @@
 "use client";
 import { supabase } from "@/lib/supabase";
-import { MEAL_LABEL, type FoodLog } from "@/lib/data";
+import { MEAL_LABEL, useSelectedDate, type FoodLog } from "@/lib/data";
 
 export function FoodList({ logs, onChange }: { logs: FoodLog[]; onChange: () => void }) {
+  const { isToday } = useSelectedDate();
   if (logs.length === 0) {
-    return <p className="py-6 text-center text-muted">Bugün henüz bir şey kaydetmedin.</p>;
+    return <p className="py-6 text-center text-muted">{isToday ? "Bugün henüz bir şey kaydetmedin." : "Bu gün için kayıt yok."}</p>;
   }
   async function remove(id: string) {
     await supabase().from("food_logs").delete().eq("id", id);

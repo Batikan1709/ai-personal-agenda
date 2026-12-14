@@ -1,4 +1,5 @@
 import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./config";
+import { daysBetween, isValidDate } from "./dates";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { NoAiKeyError } from "./gemini";
 
@@ -63,4 +64,15 @@ export async function aiAuth(req: Request) {
   } catch (e) {
     return { error: Response.json({ error: (e as Error).message, code: "no_ai_key" }, { status: 403 }) } as const;
   }
+}
+
+/**
+ * İstekte gönderilen kayıt tarihi: boşsa bugün. Gelecek bir tarih veya 1 yıldan eski bir tarih kabul edilmez (null).
+ */
+export function recordDate(raw: unknown): string | null {
+  const today = todayIstanbul();
+  if (raw == null || raw === "") return today;
+  if (!isValidDate(raw)) return null;
+  const diff = daysBetween(raw, today);
+  return diff >= 0 && diff <= 366 ? raw : null;
 }

@@ -5,7 +5,9 @@ import { FoodEntry } from "@/components/FoodEntry";
 import { FoodList } from "@/components/FoodList";
 import { ScoreCard } from "@/components/ScoreCard";
 import { EventList } from "@/components/EventList";
-import { sumLogs, useEvents, useProfile, useSummary, useTodayLogs, useTodayWorkouts } from "@/lib/data";
+import { DatePicker } from "@/components/DatePicker";
+import { sumLogs, useEvents, useProfile, useSelectedDate, useSummary, useTodayLogs, useTodayWorkouts } from "@/lib/data";
+import { formatDate } from "@/lib/dates";
 import { dynamicTargets } from "@/lib/score";
 
 export default function TodayPage() {
@@ -14,11 +16,10 @@ export default function TodayPage() {
   const { workouts } = useTodayWorkouts();
   const { summary } = useSummary();
   const { events } = useEvents();
+  const { date, isToday } = useSelectedDate();
   const eaten = sumLogs(logs);
   const burned = workouts.reduce((a, w) => a + Number(w.kcal_burned), 0);
-  const dateLabel = new Intl.DateTimeFormat("tr-TR", {
-    weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Istanbul",
-  }).format(new Date());
+  const dateLabel = formatDate(date, { weekday: "long", day: "numeric", month: "long" });
 
   const hasTargets = !!profile?.kcal_target;
   const dyn = profile && hasTargets ? dynamicTargets(profile, burned) : null;
@@ -27,7 +28,8 @@ export default function TodayPage() {
 
   return (
     <>
-      <PageTitle sub={dateLabel}>Bugün</PageTitle>
+      <PageTitle sub={dateLabel}>{isToday ? "Bugün" : "Geçmiş gün"}</PageTitle>
+      <DatePicker />
 
       {!pLoading && !hasTargets && (
         <Card className="border border-accent/40">
@@ -53,7 +55,7 @@ export default function TodayPage() {
         </div>
         {dyn && dyn.extra_kcal > 0 && (
           <p className="mt-3 text-xs text-muted">
-            Antrenmanda {Math.round(burned)} kcal yaktın; bugünkü hedefine {dyn.extra_kcal} kcal eklendi.
+            Antrenmanda {Math.round(burned)} kcal yaktın; {isToday ? "bugünkü" : "o günkü"} hedefine {dyn.extra_kcal} kcal eklendi.
           </p>
         )}
         <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
@@ -65,13 +67,21 @@ export default function TodayPage() {
 
       {hasTargets && <ScoreCard summary={summary} />}
 
+      <Link href="/yemek/haftalik" className="flex items-center justify-between rounded-2xl bg-card p-4">
+        <span>
+          <span className="block font-semibold">Haftalık kalori özeti</span>
+          <span className="text-sm text-muted">Haftalık açık/fazla ve kalan günler için hedef</span>
+        </span>
+        <span className="text-2xl text-accent">›</span>
+      </Link>
+
       <Card>
         <h2 className="mb-3 font-semibold">Hızlı kayıt</h2>
         <FoodEntry onSaved={reload} />
       </Card>
 
       <Card>
-        <h2 className="mb-1 font-semibold">Bugün yediklerin</h2>
+        <h2 className="mb-1 font-semibold">{isToday ? "Bugün yediklerin" : "O gün yediklerin"}</h2>
         <FoodList logs={logs} onChange={reload} />
       </Card>
 
@@ -81,7 +91,7 @@ export default function TodayPage() {
           <Link href="/antrenman" className="text-sm font-medium text-accent">Ekle</Link>
         </div>
         {workouts.length === 0 ? (
-          <p className="mt-1 text-sm text-muted">Bugün antrenman kaydı yok.</p>
+          <p className="mt-1 text-sm text-muted">{isToday ? "Bugün" : "Bu gün için"} antrenman kaydı yok.</p>
         ) : (
           <ul className="mt-2 space-y-1 text-sm">
             {workouts.map((w) => (
@@ -94,13 +104,13 @@ export default function TodayPage() {
         )}
       </Card>
 
-      <Card>
+      {isToday && <Card>
         <div className="flex items-baseline justify-between">
           <h2 className="font-semibold">Yaklaşan sınav ve ödevler</h2>
           <Link href="/ajanda" className="text-sm font-medium text-accent">Tümü</Link>
         </div>
         <EventList events={events.slice(0, 4)} compact />
-      </Card>
+      </Card>}
     </>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { api } from "@/lib/supabase";
-import { compressImage, type FoodLog } from "@/lib/data";
+import { compressImage, useSelectedDate, type FoodLog } from "@/lib/data";
 
 export function FoodEntry({ onSaved }: { onSaved: (log: FoodLog) => void }) {
   const [text, setText] = useState("");
@@ -9,6 +9,7 @@ export function FoodEntry({ onSaved }: { onSaved: (log: FoodLog) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { date, isToday } = useSelectedDate();
 
   async function pickImage(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -27,6 +28,7 @@ export function FoodEntry({ onSaved }: { onSaved: (log: FoodLog) => void }) {
         text: text.trim() || undefined,
         imageBase64: image?.base64,
         mimeType: "image/jpeg",
+        date,
       });
       setText("");
       setImage(null);
@@ -69,7 +71,7 @@ export function FoodEntry({ onSaved }: { onSaved: (log: FoodLog) => void }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={1}
-          placeholder="Ne yedin?"
+          placeholder={isToday ? "Ne yedin?" : "O gün ne yedin?"}
           className="min-h-11 flex-1 resize-none rounded-2xl border border-line bg-bg px-4 py-2.5 outline-none focus:border-accent"
         />
         <button

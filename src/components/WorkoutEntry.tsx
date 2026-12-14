@@ -1,19 +1,20 @@
 "use client";
 import { useState } from "react";
 import { api } from "@/lib/supabase";
-import { refreshWorkouts } from "@/lib/data";
+import { refreshWorkouts, useSelectedDate } from "@/lib/data";
 
 export function WorkoutEntry() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { date } = useSelectedDate();
 
   async function submit() {
     if (!text.trim()) return;
     setBusy(true);
     setError(null);
     try {
-      await api("/api/workout", { text: text.trim() });
+      await api("/api/workout", { text: text.trim(), date });
       setText("");
       await refreshWorkouts();
     } catch (e) {

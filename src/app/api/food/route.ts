@@ -1,6 +1,6 @@
 import { aiErrorMessage, analyzeFood } from "@/lib/gemini";
 import { runWithAiKey } from "@/lib/gemini";
-import { todayIstanbul, aiAuth } from "@/lib/server";
+import { aiAuth, recordDate } from "@/lib/server";
 
 export const maxDuration = 60;
 
@@ -11,12 +11,14 @@ export async function POST(req: Request) {
   const { auth } = gate;
   return runWithAiKey(gate.key, async () => {
 
-    const body = (await req.json().catch(() => null)) as { text?: unknown; imageBase64?: unknown; mimeType?: unknown } | null;
+    const body = (await req.json().catch(() => null)) as { text?: unknown; imageBase64?: unknown; mimeType?: unknown; date?: unknown } | null;
     if (!body || typeof body !== "object") return Response.json({ error: "Geçersiz istek" }, { status: 400 });
     if (body.text != null && typeof body.text !== "string") return Response.json({ error: "Geçersiz istek" }, { status: 400 });
     if (body.imageBase64 != null && typeof body.imageBase64 !== "string") return Response.json({ error: "Geçersiz istek" }, { status: 400 });
     if (typeof body.text === "string" && body.text.length > 2000) return Response.json({ error: "Metin çok uzun (en fazla 2000 karakter)" }, { status: 400 });
     if (body.mimeType != null && !["image/jpeg", "image/png", "image/webp", "image/heic"].includes(String(body.mimeType))) return Response.json({ error: "Geçersiz istek" }, { status: 400 });
+    const logDate = recordDate(body.date);
+    if (!logDate) return Response.json({ error: "Geçersiz tarih" }, { status: 400 });
     const input = { text: body.text as string | undefined, imageBase64: body.imageBase64 as string | undefined, mimeType: body.mimeType as string | undefined };
     if (!input.text?.trim() && !input.imageBase64) {
       return Response.json({ error: "Bir şey yaz veya fotoğraf ekle" }, { status: 400 });
@@ -42,7 +44,7 @@ export async function POST(req: Request) {
       .from("food_logs")
       .insert({
         user_id: auth.user.id,
-        log_date: todayIstanbul(),
+        log_date: logDate,
         meal_type: analysis.meal_type,
         source: input.imageBase64 ? "foto" : "metin",
         raw_text: input.text ?? null,

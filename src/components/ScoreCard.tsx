@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api } from "@/lib/supabase";
-import { setSummaryLocal, type DailySummary } from "@/lib/data";
+import { setSummaryLocal, useSelectedDate, type DailySummary } from "@/lib/data";
 import { Card, Ring } from "./ui";
 
 function scoreColor(s: number) {
@@ -13,13 +13,14 @@ function scoreColor(s: number) {
 export function ScoreCard({ summary }: { summary: DailySummary | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { date, isToday } = useSelectedDate();
 
   async function calculate() {
     setBusy(true);
     setError(null);
     try {
-      const { summary } = await api<{ summary: DailySummary }>("/api/score", {});
-      setSummaryLocal(summary);
+      const { summary } = await api<{ summary: DailySummary }>("/api/score", { date });
+      if (summary.log_date === date) setSummaryLocal(summary);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -34,7 +35,7 @@ export function ScoreCard({ summary }: { summary: DailySummary | null }) {
   return (
     <Card>
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Günlük Performans Skoru</h2>
+        <h2 className="font-semibold">{isToday ? "Günlük Performans Skoru" : "O günün skoru"}</h2>
         <button onClick={calculate} disabled={busy} className="rounded-full bg-line px-3 py-1 text-sm font-medium disabled:opacity-50">
           {busy ? "Hesaplanıyor…" : summary ? "Güncelle" : "Hesapla"}
         </button>

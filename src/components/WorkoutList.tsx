@@ -1,12 +1,13 @@
 "use client";
 import { supabase } from "@/lib/supabase";
-import { refreshWorkouts, type Workout } from "@/lib/data";
+import { refreshWorkouts, useSelectedDate, type Workout } from "@/lib/data";
 
 const INTENSITY: Record<string, string> = { hafif: "Hafif", orta: "Orta", yuksek: "Yüksek" };
 
 export function WorkoutList({ workouts }: { workouts: Workout[] }) {
+  const { isToday } = useSelectedDate();
   if (workouts.length === 0) {
-    return <p className="py-6 text-center text-muted">Bugün antrenman kaydı yok.</p>;
+    return <p className="py-6 text-center text-muted">{isToday ? "Bugün antrenman kaydı yok." : "Bu gün için antrenman kaydı yok."}</p>;
   }
   async function remove(id: string) {
     await supabase().from("workouts").delete().eq("id", id);
