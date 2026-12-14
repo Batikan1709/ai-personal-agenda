@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { supabase } from "./supabase";
 import type { Profile } from "./targets";
 import { todayIstanbul } from "./dates";
+import type { PlanMacros } from "./diet";
 export { todayIstanbul } from "./dates";
 
 export type FoodLog = {
@@ -71,7 +72,8 @@ export type PlanIngredient = {
 export type MealPlan = {
   id: string; plan_date: string; meal_type: "kahvalti" | "ogle" | "aksam" | "ara"; title: string;
   ingredients: PlanIngredient[];
-  macros: { kcal: number; protein_g: number; carb_g: number; fat_g: number; recipe?: string };
+  /** Tarif alanları (prep_minutes, steps) eski kayıtlarda yok; "recipe" sadece eski kayıtlarda. */
+  macros: PlanMacros;
   status: "planlandi" | "yendi" | "degisti";
 };
 

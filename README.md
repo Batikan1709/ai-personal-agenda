@@ -27,8 +27,9 @@ Uygulama bir **PWA**'dır: Safari'den "Ana Ekrana Ekle" ile iPhone'a kurulur, Ap
 | | Özellik | Açıklama |
 |---|---|---|
 | 📸 | **Multimodal yemek takibi** | Fotoğraf, metin veya ikisi birlikte. Gemini yiyecekleri tanır, gramajı tahmin eder, kalori, protein, karbonhidrat, yağ, lif ve mikro besinleri hesaplar. Emin olmadığı noktaları varsayım olarak gösterir. |
-| 🥗 | **Kilere göre dinamik diyet planı** | Evdeki malzemeler (yazarak veya dolap fotoğrafıyla) kaydedilir. Gemini günün kalan öğünlerini, o güne kadar yenenleri ve antrenmanı hesaba katarak bu malzemelerle planlar. |
+| 🥗 | **Kilere göre dinamik diyet planı** | Evdeki malzemeler (yazarak veya dolap fotoğrafıyla) kaydedilir. Gemini günün kalan öğünlerini, o güne kadar yenenleri ve antrenmanı hesaba katarak bu malzemelerle **tarifli** planlar: tarif adı, süre, gramajlı malzemeler ve kısa yapılış adımları tek çağrıda gelir ve kaydedilir. |
 | 🔁 | **Eksik malzeme ikamesi** | Plandaki bir malzeme evde yoksa tek dokunuşla kilerdeki başka malzemelerle değiştirilir. Öğünün kalorisi ve makroları korunur. |
+| 🍳 | **Başka tarif öner** | Beğenilmeyen tek bir öğün, aynı kalori/makro hedefiyle farklı bir tarifle değiştirilir; önceki tarifler tekrar önerilmez. |
 | 🏋️ | **Dinamik günlük performans skoru** | Antrenman serbest metinle girilir ("30 dk ağırlık + 15 dk eğimli yürüyüş"). MET tabanlı kalori hesabı yapılır ve günün hedefi yakılan kaloriye göre büyür. Skor 0-100 arasıdır: kalori uyumu 40, makro uyumu 35, antrenman 25 puan. Yapay zeka kısa geri bildirim verir. |
 | 📬 | **Akıllı e-posta filtreleme** | Okul mailleri kişisel Gmail'e yönlendirilir. Küçük bir Google Apps Script her dakika yeni mailleri uygulamaya iletir. Gemini Türkçe ve İngilizce mailleri okur; ödev, sınav ve iptalleri ayıklar, göreceli tarihleri ("next Monday") gerçek tarihe çevirir. |
 | 🔔 | **Anlık bildirim ve hatırlatma** | Kritik mail geldiğinde anında, sonra 1 gün ve 3 saat kala iPhone'a Web Push bildirimi gelir. |
@@ -58,7 +59,7 @@ Uygulama bir **PWA**'dır: Safari'den "Ana Ekrana Ekle" ile iPhone'a kurulur, Ap
 ```
 Fotoğraf / metin ──► /api/food ──► Gemini (JSON şeması) ──► kalori + makro + mikro ──► Supabase
 Antrenman metni ──► /api/workout ──► Gemini (MET tablosu) ──► yakılan kalori ──► günün hedefi büyür
-Kiler + hedef ──► /api/plan ──► Gemini ──► kalan öğünler; "Evde yok" ──► /api/plan/substitute ──► makroyu koruyan ikame
+Kiler + hedef ──► /api/plan ──► Gemini ──► kalan öğünler; "Evde yok" ──► /api/plan/substitute ──► makroyu koruyan ikame; "Başka tarif" ──► /api/plan/alternate ──► aynı hedefte yeni tarif
 Okul maili ──► Gmail ──► Apps Script (1 dk) ──► /api/ingest ──► Gemini ──► ajanda + bildirim kuyruğu ──► Web Push
 ```
 

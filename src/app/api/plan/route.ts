@@ -1,4 +1,4 @@
-import { planMeals } from "@/lib/diet";
+import { mealRow, planMeals, trainingContext } from "@/lib/diet";
 import { dynamicTargets } from "@/lib/score";
 import { aiErrorMessage, runWithAiKey } from "@/lib/gemini";
 import { todayIstanbul, aiAuth } from "@/lib/server";
@@ -10,7 +10,7 @@ const ORDER = ["kahvalti", "ogle", "ara", "aksam"] as const;
 
 /**
  * Bugünün kalan öğünlerini planlar: güne özel hedeften (antrenman dahil) yenenleri düşer,
- * kilerdeki malzemeleri önceleyerek Gemini'den plan alır. Önceki "planlandı" kayıtların yerine geçer.
+ * kilerdeki malzemeleri önceleyerek Gemini'den tarifli plan alır (tek çağrı). Önceki "planlandı" kayıtların yerine geçer.
  */
 export async function POST(req: Request) {
   const gate = await aiAuth(req);
@@ -26,15 +26,15 @@ export async function POST(req: Request) {
     const [{ data: profile }, { data: logs }, { data: workouts }, { data: pantry }, { data: plans }] = await Promise.all([
       auth.db.from("profile").select("*").maybeSingle(),
       auth.db.from("food_logs").select("meal_type,kcal,protein_g,carb_g,fat_g").eq("log_date", today),
-      auth.db.from("workouts").select("kcal_burned").eq("log_date", today),
+      auth.db.from("workouts").select("kcal_burned,intensity").eq("log_date", today),
       auth.db.from("pantry_items").select("name,quantity,unit,status").neq("status", "bitti"),
       auth.db.from("meal_plans").select("meal_type,status").eq("plan_date", today),
     ]);
     const p = profile as Profile | null;
     if (!p?.kcal_target) return Response.json({ error: "Önce Profil'de hedeflerini kaydet" }, { status: 400 });
 
-    const burned = (workouts ?? []).reduce((a, w) => a + Number(w.kcal_burned), 0);
-    const target = dynamicTargets(p, burned);
+    const training = trainingContext(workouts ?? []);
+    const target = dynamicTargets(p, training.burned_kcal);
     const eaten = (logs ?? []).reduce(
       (a, l) => ({
         kcal: a.kcal + Number(l.kcal), protein_g: a.protein_g + Number(l.protein_g),
@@ -63,17 +63,19 @@ export async function POST(req: Request) {
 
     let plan;
     try {
-      plan = await planMeals({ goal: p.goal, remaining, mealsToPlan: meals, pantry: pantry ?? [], wishes: wishes?.trim() || undefined });
+      plan = await planMeals({ goal: p.goal, remaining, mealsToPlan: meals, pantry: pantry ?? [], training, wishes: wishes?.trim() || undefined });
     } catch (e) {
       console.error(e);
       return Response.json({ error: aiErrorMessage(e) }, { status: 502 });
     }
 
+    if (!plan.meals.length) return Response.json({ error: "Yapay zeka boş plan döndürdü, tekrar dene" }, { status: 502 });
+
+    // Tüm tarifler tek seferde kaydedilir; sayfa yenilenince tekrar Gemini çağrılmaz.
     await auth.db.from("meal_plans").delete().eq("plan_date", today).neq("status", "yendi");
     const { error } = await auth.db.from("meal_plans").insert(
       plan.meals.map((m) => ({
-        user_id: auth.user.id, plan_date: today, meal_type: m.meal_type, title: m.title,
-        ingredients: m.ingredients, macros: { ...m.totals, recipe: m.recipe }, status: "planlandi",
+        user_id: auth.user.id, plan_date: today, meal_type: m.meal_type, ...mealRow(m), status: "planlandi",
       })),
     );
     if (error) {

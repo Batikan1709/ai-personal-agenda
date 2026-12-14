@@ -223,6 +223,8 @@ export async function generateJson<T>(
   model: string, system: string, prompt: string, schema: object,
   image?: { data: string; mimeType: string },
   thinkingLevel: ThinkingLevel = ThinkingLevel.MINIMAL,
+  /** Yaratıcılık: analizlerde düşük (0.2), tarif çeşitliliği gereken yerlerde daha yüksek. */
+  temperature = 0.2,
 ): Promise<T> {
   const parts: { text?: string; inlineData?: { data: string; mimeType: string } }[] = [];
   if (image) parts.push({ inlineData: image });
@@ -236,7 +238,7 @@ export async function generateJson<T>(
         systemInstruction: system,
         responseMimeType: "application/json",
         responseJsonSchema: schema,
-        temperature: 0.2,
+        temperature,
         thinkingConfig: { thinkingLevel },
       },
     });
