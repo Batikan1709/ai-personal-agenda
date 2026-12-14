@@ -1,4 +1,4 @@
-import { analyzeFood } from "@/lib/gemini";
+import { aiErrorMessage, analyzeFood } from "@/lib/gemini";
 import { runWithAiKey } from "@/lib/gemini";
 import { todayIstanbul, aiAuth } from "@/lib/server";
 
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
       analysis = await analyzeFood({ ...input, localTime });
     } catch (e) {
       console.error(e);
-      return Response.json({ error: "Yapay zeka şu an cevap veremedi, tekrar dene" }, { status: 502 });
+      return Response.json({ error: aiErrorMessage(e) }, { status: 502 });
     }
 
     const t = analysis.totals;

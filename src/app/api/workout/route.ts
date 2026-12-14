@@ -1,4 +1,4 @@
-import { analyzeWorkout } from "@/lib/gemini";
+import { aiErrorMessage, analyzeWorkout } from "@/lib/gemini";
 import { runWithAiKey } from "@/lib/gemini";
 import { todayIstanbul, aiAuth } from "@/lib/server";
 
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
       a = await analyzeWorkout(text.trim(), profile);
     } catch (e) {
       console.error(e);
-      return Response.json({ error: "Yapay zeka şu an cevap veremedi, tekrar dene" }, { status: 502 });
+      return Response.json({ error: aiErrorMessage(e) }, { status: 502 });
     }
 
     const { data, error } = await auth.db

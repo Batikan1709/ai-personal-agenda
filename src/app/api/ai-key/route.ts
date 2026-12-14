@@ -1,5 +1,7 @@
-import { testAiKey } from "@/lib/gemini";
+import { aiErrorMessage, testAiKey } from "@/lib/gemini";
 import { isOwner, userFromRequest } from "@/lib/server";
+
+export const maxDuration = 60;
 
 /** Durum: sahip mi, kendi anahtarı kayıtlı mı (anahtarın kendisi asla geri gönderilmez). */
 export async function GET(req: Request) {
@@ -26,7 +28,11 @@ export async function POST(req: Request) {
     await testAiKey(k);
   } catch (e) {
     console.error("anahtar testi başarısız", (e as Error).message?.slice(0, 120));
-    return Response.json({ error: "Bu anahtar çalışmadı. AI Studio'dan kopyaladığın anahtarı kontrol et." }, { status: 400 });
+    const status = (e as { status?: number }).status;
+    const error = status === 429 || (status ?? 0) >= 500
+      ? aiErrorMessage(e)
+      : "Bu anahtar çalışmadı. AI Studio'dan kopyaladığın anahtarı kontrol et.";
+    return Response.json({ error }, { status: 400 });
   }
   const { error } = await auth.db
     .from("user_ai_keys")

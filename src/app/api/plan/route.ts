@@ -1,6 +1,6 @@
 import { planMeals } from "@/lib/diet";
 import { dynamicTargets } from "@/lib/score";
-import { runWithAiKey } from "@/lib/gemini";
+import { aiErrorMessage, runWithAiKey } from "@/lib/gemini";
 import { todayIstanbul, aiAuth } from "@/lib/server";
 import type { Profile } from "@/lib/targets";
 
@@ -66,7 +66,7 @@ export async function POST(req: Request) {
       plan = await planMeals({ goal: p.goal, remaining, mealsToPlan: meals, pantry: pantry ?? [], wishes: wishes?.trim() || undefined });
     } catch (e) {
       console.error(e);
-      return Response.json({ error: "Yapay zeka şu an cevap veremedi, tekrar dene" }, { status: 502 });
+      return Response.json({ error: aiErrorMessage(e) }, { status: 502 });
     }
 
     await auth.db.from("meal_plans").delete().eq("plan_date", today).neq("status", "yendi");

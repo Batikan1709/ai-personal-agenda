@@ -1,5 +1,5 @@
 import { substituteIngredient, type PlanIngredient } from "@/lib/diet";
-import { runWithAiKey } from "@/lib/gemini";
+import { aiErrorMessage, runWithAiKey } from "@/lib/gemini";
 import { aiAuth } from "@/lib/server";
 
 export const maxDuration = 60;
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
       });
     } catch (e) {
       console.error(e);
-      return Response.json({ error: "Yapay zeka şu an cevap veremedi, tekrar dene" }, { status: 502 });
+      return Response.json({ error: aiErrorMessage(e) }, { status: 502 });
     }
 
     const { error } = await auth.db
